@@ -1,0 +1,2009 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cartón de Rifas Interactivo</title>
+    <!-- Tailwind CSS para estilos modernos y responsivos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para iconos nítidos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- html2canvas para poder descargar el cartón y tickets como imagen PNG para WhatsApp -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Google Fonts: Inter y JetBrains Mono para los números -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Efecto de celda marcada */
+        .number-cell {
+            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+        }
+        .number-cell:active {
+            transform: scale(0.92);
+        }
+        .number-cell.sold {
+            background: linear-gradient(135deg, #15803d 0%, #16a34a 100%);
+            color: #ffffff;
+            border-color: #14532d;
+            box-shadow: 0 2px 6px rgba(22, 163, 74, 0.35);
+        }
+        .number-cell.reserved {
+            background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+            color: #ffffff;
+            border-color: #b45309;
+            box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
+        }
+        .number-cell.winner {
+            ring: 4px;
+            box-shadow: 0 0 0 3px #facc15, 0 6px 14px rgba(234, 179, 8, 0.5);
+        }
+        /* Ocultar elementos que no queremos que salgan en la captura PNG */
+        .capturing .no-export {
+            display: none !important;
+        }
+        .capturing #raffle-card {
+            box-shadow: none !important;
+            border-radius: 16px !important;
+            margin: 0 !important;
+        }
+        /* Línea punteada estilo boleto perforado */
+        .ticket-perforated {
+            background-image: linear-gradient(to right, #cbd5e1 50%, rgba(255,255,255,0) 0%);
+            background-position: bottom;
+            background-size: 14px 2px;
+            background-repeat: repeat-x;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-slate-100 via-rose-50/30 to-slate-100 text-slate-800 pb-10 flex flex-col items-center">
+
+    <!-- BARRA DE NAVEGACIÓN SUPERIOR (2 VISTAS) -->
+    <nav class="w-full bg-slate-900 text-white shadow-md sticky top-0 z-30 border-b border-slate-800">
+        <div class="max-w-5xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center font-extrabold text-sm shadow-xs">🎟️</span>
+                <span class="font-extrabold tracking-tight text-sm sm:text-base hidden sm:inline">Gestor de Rifa</span>
+            </div>
+
+            <!-- Pestañas de Navegación -->
+            <div class="flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+                <button id="tab-btn-carton" onclick="switchView('carton')" class="px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer bg-blue-600 text-white shadow-xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                    <span>Vista Cartón</span>
+                </button>
+                <button id="tab-btn-admin" onclick="switchView('admin')" class="px-3.5 sm:px-5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    <span>Administración</span>
+                </button>
+            </div>
+
+            <div class="text-xs text-slate-400 hidden md:flex items-center gap-3" id="nav-status-pill">
+                <span id="sheets-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700" title="Estado de conexión con Google Sheets">
+                    <span id="sheets-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span id="sheets-status-text">Local</span>
+                </span>
+                <span><strong class="text-emerald-400 font-bold" id="nav-available-count">100</strong> disponibles</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast" class="fixed top-16 right-4 z-50 transform transition-all duration-300 translate-y-[-150%] opacity-0 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 border border-slate-700">
+            <span id="toast-icon" class="text-emerald-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+            </span>
+            <span id="toast-message" class="text-sm font-medium">Progreso guardado correctamente</span>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 1: VISTA CARTÓN (PÚBLICA / VISUAL)                              -->
+    <!-- ===================================================================== -->
+    <div id="view-carton" class="w-full max-w-2xl px-3 sm:px-6 pt-5 flex flex-col items-center">
+        
+        <!-- TARJETA PRINCIPAL DEL CARTÓN DE RIFAS (Área exportable a imagen) -->
+        <main id="raffle-card" class="w-full bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+            
+            <!-- Encabezado Festivo -->
+            <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 relative border-b-4 border-amber-400">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex-1 text-center sm:text-left">
+                        <h1 id="display-title" onclick="switchView('admin')" class="text-2xl sm:text-4xl font-extrabold tracking-wide uppercase cursor-pointer hover:text-amber-300 transition" title="Clic para editar en Administración">
+                            GRAN RIFA
+                        </h1>
+                    </div>
+                    <button onclick="switchView('admin')" class="no-export bg-white/15 hover:bg-white/25 text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0" title="Ir al panel de administración">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        <span>Editar en Admin</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Banner de Número Ganador (solo visible si se ha elegido ganador en Admin) -->
+            <div id="winner-banner" class="hidden bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-5 py-2.5 text-center font-extrabold text-sm sm:text-base border-b border-amber-500 flex items-center justify-center gap-2">
+                <span>🏆 NÚMERO GANADOR:</span>
+                <span id="winner-banner-num" class="font-mono-num bg-slate-900 text-amber-300 px-2.5 py-0.5 rounded-lg text-base sm:text-lg">00</span>
+                <span id="winner-banner-name" class="font-bold truncate max-w-[180px]"></span>
+            </div>
+
+            <!-- SECCIÓN DE FOTO DE PREMIOS -->
+            <section class="p-4 sm:p-6 bg-white border-b border-slate-200">
+                <div class="relative rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-100 shadow-inner group">
+                    <!-- Etiqueta Roja Superior -->
+                    <span class="absolute top-3 left-3 z-10 bg-rose-600 text-white text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-lg shadow-md">
+                        PREMIOS
+                    </span>
+
+                    <!-- Input oculto para cargar premio.jpg -->
+                    <input type="file" id="prize-photo-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+
+                    <!-- Imagen del Premio -->
+                    <img id="display-prize-image"
+                         src="https://placehold.co/800x420/f8fafc/334155?text=Haz+clic+para+cargar+tu+foto+(premio.jpg)"
+                         alt="Premios de la rifa"
+                         onclick="document.getElementById('prize-photo-input').click()"
+                         class="w-full h-52 sm:h-64 object-cover cursor-pointer transition duration-200 group-hover:opacity-95">
+
+                    <!-- Botón flotante para cambiar/cargar la foto (se oculta al descargar PNG) -->
+                    <button type="button"
+                            onclick="document.getElementById('prize-photo-input').click()"
+                            class="no-export absolute bottom-3 right-3 bg-slate-900/85 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-lg backdrop-blur-xs flex items-center gap-2 transition cursor-pointer">
+                        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        <span id="btn-photo-label">Cargar foto de premio</span>
+                    </button>
+                </div>
+
+                <!-- Descripción del Premio, Costo y Fecha -->
+                <div class="mt-4 space-y-2">
+                    <p id="display-prize" class="text-base sm:text-lg font-extrabold text-slate-900">
+                        <span class="text-rose-600">1er Premio:</span> Set de Cocina Antiadherente + Sangría + Toallas
+                    </p>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm font-bold text-slate-700">
+                        <div class="bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+                            Costo del Número: <span id="display-price" class="text-emerald-700">$5.00</span>
+                        </div>
+                        <div class="bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+                            Fecha del Sorteo: <span id="display-date" class="text-indigo-700">Por definir</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Barra de Estado / Contadores -->
+            <div class="bg-rose-50/70 px-4 sm:px-6 py-2.5 border-b border-rose-100 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm bg-white border-2 border-slate-300 inline-block"></span>
+                        <span class="text-slate-700">Disponibles: <strong id="count-available" class="text-slate-900 font-extrabold">100</strong></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm bg-emerald-600 inline-block"></span>
+                        <span class="text-slate-700">Vendidos: <strong id="count-sold" class="text-emerald-700 font-extrabold">0</strong></span>
+                    </div>
+                    <div id="legend-reserved-wrap" class="hidden flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm bg-amber-500 inline-block"></span>
+                        <span class="text-slate-700">Apartados: <strong id="count-reserved" class="text-amber-700 font-extrabold">0</strong></span>
+                    </div>
+                </div>
+                <div class="no-export text-[11px] text-slate-500 font-medium">
+                    Clic: marcar rápido • Clic derecho: asignar nombre
+                </div>
+            </div>
+
+            <!-- Cuadrícula 10x10 (Números del 00 al 99) -->
+            <div class="p-3 sm:p-5 bg-rose-50/40">
+                <div id="numbers-grid" class="grid grid-cols-10 gap-1 sm:gap-2">
+                    <!-- Los 100 números se generan dinámicamente con JavaScript -->
+                </div>
+            </div>
+
+            <!-- Pie del Cartón -->
+            <footer class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+                <span>¡Gracias por participar y mucha suerte!</span>
+                <span id="last-saved-label" class="no-export text-slate-400">Listo para guardar</span>
+            </footer>
+        </main>
+
+        <!-- Barra de Botones de Acción Inferiores de Vista Cartón -->
+        <div class="w-full mt-4 flex flex-wrap items-center justify-between gap-2.5 bg-white p-3.5 rounded-2xl shadow-md border border-slate-200">
+            <button id="btn-save" onclick="manualSave()" class="flex-1 sm:flex-initial bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold px-5 py-3 rounded-xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer text-xs sm:text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+                <span>GUARDAR PROGRESO</span>
+            </button>
+
+            <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+                <span class="hidden md:inline-block text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-2 rounded-xl">
+                    Quedan <strong id="bottom-available-count" class="text-slate-900">100</strong> libres
+                </span>
+
+                <button id="btn-download-img" onclick="downloadAsImage()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold px-4 py-3 rounded-xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer text-xs sm:text-sm" title="Descargar imagen lista para WhatsApp">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <span>DESCARGAR IMAGEN</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 2: PANEL ADMINISTRACIÓN (GESTIÓN COMPLETA DEL SORTEO)           -->
+    <!-- ===================================================================== -->
+    <div id="view-admin" class="hidden w-full max-w-5xl px-3 sm:px-6 pt-5 space-y-6">
+
+        <!-- Encabezado Admin y Acciones Rápidas -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-900">Panel de Administración del Sorteo</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Gestiona compradores, controla pagos, edita los premios y comparte disponibilidad.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="copyAvailableNumbers()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    <span>Copiar Disponibles (WhatsApp)</span>
+                </button>
+                <button onclick="manualSave()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 transition cursor-pointer shadow-xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    <span>Guardar Todo</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tarjetas de Resumen Financiero y Operativo -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs font-semibold text-slate-500 uppercase">Números Vendidos</div>
+                <div class="mt-1 flex items-baseline justify-between">
+                    <span id="stat-sold-total" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 font-mono-num">0</span>
+                    <span class="text-xs font-medium text-slate-400">de 100</span>
+                </div>
+                <div class="mt-2 text-[11px] text-slate-500">
+                    <strong id="stat-available-total" class="text-slate-700">100</strong> disponibles aún
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs font-semibold text-slate-500 uppercase">Apartados (Por Cobrar)</div>
+                <div class="mt-1 flex items-baseline justify-between">
+                    <span id="stat-reserved-total" class="text-2xl sm:text-3xl font-extrabold text-amber-500 font-mono-num">0</span>
+                    <span class="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Pendientes</span>
+                </div>
+                <div class="mt-2 text-[11px] text-slate-500">
+                    Por cobrar: <strong id="stat-money-pending" class="text-amber-700">$0.00</strong>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs font-semibold text-slate-500 uppercase">Dinero Recaudado</div>
+                <div class="mt-1">
+                    <span id="stat-money-collected" class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono-num">$0.00</span>
+                </div>
+                <div class="mt-2 text-[11px] text-emerald-600 font-medium">
+                    De boletos pagados
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs font-semibold text-slate-500 uppercase">Meta Total Rifa</div>
+                <div class="mt-1">
+                    <span id="stat-money-goal" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 font-mono-num">$500.00</span>
+                </div>
+                <div class="mt-2 text-[11px] text-slate-500">
+                    Progreso: <strong id="stat-progress-pct" class="text-indigo-700">0%</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Conexión con Google Sheets (Google Apps Script Web App) -->
+        <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold">
+                            <i class="fa-solid fa-table"></i>
+                        </span>
+                        Sincronización con Hoja de Cálculo de Google (Sheets)
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Guarda y consulta números, compradores y configuración desde tu teléfono o PC en Google Sheets.</p>
+                </div>
+                <span id="admin-sheets-indicator" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 self-start sm:self-auto">
+                    <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span>Sin URL configurada</span>
+                </span>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label for="admin-sheets-url" class="block text-xs font-bold text-slate-600 uppercase mb-1">
+                        URL de Google Apps Script (Web App)
+                    </label>
+                    <input type="url" id="admin-sheets-url" oninput="saveSheetsUrlInput(this.value)" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs sm:text-sm font-mono-num">
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <button type="button" onclick="syncToGoogleSheets(true)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 transition cursor-pointer shadow-xs">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Sincronizar Ahora (Subir)</span>
+                    </button>
+
+                    <button type="button" onclick="loadFromGoogleSheets(true)" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 transition cursor-pointer shadow-xs">
+                        <i class="fa-solid fa-cloud-arrow-down"></i>
+                        <span>Cargar desde Google Sheets</span>
+                    </button>
+
+                    <button type="button" onclick="toggleAppsScriptGuide()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition cursor-pointer border border-slate-200">
+                        <i class="fa-solid fa-code"></i>
+                        <span id="btn-toggle-script-text">Ver Código de Google Apps Script</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bloque desplegable con el código exacto de Google Apps Script -->
+            <div id="apps-script-guide" class="hidden mt-4 pt-4 border-t border-slate-200 space-y-3">
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-1">
+                    <p class="font-bold">Cómo activar tu hoja en 2 minutos:</p>
+                    <p>1. Crea una hoja de cálculo en Google Sheets y abre <strong>Extensiones &gt; Apps Script</strong>.</p>
+                    <p>2. Borra lo que haya, pega este código y haz clic en <strong>Implementar &gt; Nueva implementación &gt; Aplicación web</strong>.</p>
+                    <p>3. En <em>Quién tiene acceso</em> elige <strong>Cualquier usuario</strong>, autoriza y pega arriba la <strong>URL</strong> generada.</p>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-700 uppercase">Código Apps Script (pestañas <code class="bg-slate-100 px-1.5 py-0.5 rounded">Rifa</code> y <code class="bg-slate-100 px-1.5 py-0.5 rounded">Config</code>)</span>
+                    <button type="button" onclick="copyAppsScriptCode()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Copiar Script</span>
+                    </button>
+                </div>
+
+                <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] sm:text-xs font-mono-num overflow-x-auto leading-relaxed max-h-80">const SHEET_RIFA = 'Rifa';
+const SHEET_CONFIG = 'Config';
+
+function getOrCreateSheet(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.appendRow(headers);
+  } else if (sh.getLastRow() === 0 && headers && headers.length) {
+    sh.appendRow(headers);
+  }
+  return sh;
+}
+
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const rifaSheet = getOrCreateSheet(ss, SHEET_RIFA, [
+      'Numero', 'Estado', 'Comprador', 'Telefono', 'Notas', 'Actualizado'
+    ]);
+    const configSheet = getOrCreateSheet(ss, SHEET_CONFIG, [
+      'Clave', 'Valor'
+    ]);
+
+    const numbers = {};
+    const rows = rifaSheet.getDataRange().getValues();
+    for (let i = 1; i &lt; rows.length; i++) {
+      const rawNum = String(rows[i][0] ?? '').trim();
+      if (!rawNum) continue;
+      const numStr = rawNum.padStart(2, '0');
+      const estado = String(rows[i][1] ?? 'available').trim().toLowerCase();
+      const buyer = String(rows[i][2] ?? '').trim();
+      const phone = String(rows[i][3] ?? '').trim();
+      const notes = String(rows[i][4] ?? '').trim();
+
+      if (estado === 'sold' || estado === 'vendido' || estado === 'pagado') {
+        numbers[numStr] = { status: 'sold', buyer, phone, notes };
+      } else if (estado === 'reserved' || estado === 'apartado' || estado === 'pendiente') {
+        numbers[numStr] = { status: 'reserved', buyer, phone, notes };
+      }
+    }
+
+    const configMap = {};
+    const cfgRows = configSheet.getDataRange().getValues();
+    for (let j = 1; j &lt; cfgRows.length; j++) {
+      const k = String(cfgRows[j][0] ?? '').trim();
+      if (k) configMap[k] = String(cfgRows[j][1] ?? '');
+    }
+
+    const payload = {
+      ok: true,
+      config: {
+        title: configMap.title || 'GRAN RIFA',
+        prize: configMap.prize || '1er Premio: Set de Cocina Antiadherente + Sangria + Toallas',
+        currency: configMap.currency || '$',
+        priceAmount: configMap.priceAmount !== undefined && configMap.priceAmount !== '' ? Number(configMap.priceAmount) : 5,
+        date: configMap.date || 'Por definir',
+        winnerNumber: configMap.winnerNumber || ''
+      },
+      numbers: numbers
+    };
+
+    return ContentService
+      .createTextOutput(JSON.stringify(payload))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents || '{}');
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const rifaSheet = getOrCreateSheet(ss, SHEET_RIFA, [
+      'Numero', 'Estado', 'Comprador', 'Telefono', 'Notas', 'Actualizado'
+    ]);
+    const configSheet = getOrCreateSheet(ss, SHEET_CONFIG, [
+      'Clave', 'Valor'
+    ]);
+
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+    const incomingNumbers = body.numbers || {};
+    const outRows = [['Numero', 'Estado', 'Comprador', 'Telefono', 'Notas', 'Actualizado']];
+
+    for (let i = 0; i &lt; 100; i++) {
+      const numStr = String(i).padStart(2, '0');
+      const item = incomingNumbers[numStr];
+      if (item && (item.status === 'sold' || item.status === 'reserved')) {
+        outRows.push([
+          "'" + numStr,
+          item.status,
+          item.buyer || '',
+          item.phone ? "'" + String(item.phone) : '',
+          item.notes || '',
+          nowStr
+        ]);
+      } else {
+        outRows.push(["'" + numStr, 'available', '', '', '', nowStr]);
+      }
+    }
+
+    rifaSheet.clearContents();
+    rifaSheet.getRange(1, 1, outRows.length, 6).setValues(outRows);
+
+    if (body.config) {
+      const c = body.config;
+      const cfgData = [
+        ['Clave', 'Valor'],
+        ['title', c.title || 'GRAN RIFA'],
+        ['prize', c.prize || ''],
+        ['currency', c.currency || '$'],
+        ['priceAmount', String(c.priceAmount ?? 5)],
+        ['date', c.date || 'Por definir'],
+        ['winnerNumber', c.winnerNumber || ''],
+        ['updatedAt', nowStr]
+      ];
+      configSheet.clearContents();
+      configSheet.getRange(1, 1, cfgData.length, 2).setValues(cfgData);
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true, updatedAt: nowStr }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+            </div>
+        </section>
+
+        <!-- Configuración del Sorteo (Formulario Editable) -->
+        <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">1</span>
+                    Configuración General del Sorteo
+                </h3>
+                <button onclick="saveAdminConfig()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer">
+                    Actualizar Datos del Cartón
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-4">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Título de la Rifa</label>
+                    <input type="text" id="admin-input-title" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" placeholder="GRAN RIFA">
+                </div>
+
+                <div class="lg:col-span-8">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Descripción de Premios</label>
+                    <input type="text" id="admin-input-prize" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" placeholder="1er Premio: Set de Cocina Antiadherente + Sangría + Toallas">
+                </div>
+
+                <div class="lg:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Moneda</label>
+                    <input type="text" id="admin-input-currency" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-bold text-center" placeholder="$ o Bs.">
+                </div>
+
+                <div class="lg:col-span-3">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Valor por Número</label>
+                    <input type="number" step="0.01" min="0" id="admin-input-price" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-mono-num" placeholder="5.00">
+                </div>
+
+                <div class="lg:col-span-4">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Fecha del Sorteo</label>
+                    <input type="text" id="admin-input-date" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" placeholder="Ej: Sábado 20 de Diciembre - 8:00 PM">
+                </div>
+
+                <div class="lg:col-span-3">
+                    <label class="block text-xs font-bold text-amber-700 uppercase mb-1">🏆 Número Ganador</label>
+                    <select id="admin-input-winner" onchange="saveAdminConfig()" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/50 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm font-bold text-slate-800">
+                        <option value="">-- Sin definir aún --</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Gestión de Compradores y Números (Buscador, Filtros y Tabla) -->
+        <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4 border-b border-slate-100 pb-4">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold">2</span>
+                    Control de Números y Compradores (00 - 99)
+                </h3>
+
+                <!-- Buscador y Filtros -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative flex-1 sm:w-64">
+                        <input type="text" id="admin-search" oninput="renderAdminTable()" placeholder="Buscar número, nombre o teléfono..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+
+                    <select id="admin-filter-status" onchange="renderAdminTable()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="all">Todos (100)</option>
+                        <option value="occupied">Ocupados (Vendidos + Apartados)</option>
+                        <option value="sold">Solo Vendidos (Pagados)</option>
+                        <option value="reserved">Solo Apartados (Pendientes)</option>
+                        <option value="available">Solo Disponibles</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tabla Responsiva de Números -->
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3 px-3 sm:px-4 w-20">Número</th>
+                            <th class="py-3 px-3 sm:px-4 w-36">Estado</th>
+                            <th class="py-3 px-3 sm:px-4">Comprador</th>
+                            <th class="py-3 px-3 sm:px-4 hidden md:table-cell">Teléfono / WhatsApp</th>
+                            <th class="py-3 px-3 sm:px-4 hidden lg:table-cell">Notas</th>
+                            <th class="py-3 px-3 sm:px-4 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                        <!-- Filas generadas dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Zona de Respaldo JSON y Reinicio -->
+        <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+                <h4 class="text-sm font-bold text-slate-900">Respaldo y Mantenimiento de Datos</h4>
+                <p class="text-xs text-slate-500">Exporta una copia de seguridad en archivo JSON o reinicia el cartón para una nueva rifa.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="exportBackupJSON()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold px-3.5 py-2 rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <span>Exportar Respaldo (JSON)</span>
+                </button>
+
+                <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importBackupJSON(event)">
+                <button onclick="document.getElementById('import-json-input').click()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold px-3.5 py-2 rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    <span>Importar Respaldo</span>
+                </button>
+
+                <button onclick="openResetModal()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold px-3.5 py-2 rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    <span>Reiniciar Sorteo</span>
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL DE ASIGNACIÓN / EDICIÓN DE COMPRADOR (Usado desde Cartón y desde Admin) -->
+    <div id="modal-buyer" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <span id="buyer-modal-number" class="text-xl font-extrabold bg-slate-900 text-amber-300 font-mono-num px-3 py-1 rounded-xl">00</span>
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Asignar / Editar Boleto</h2>
+                        <p class="text-xs text-slate-500">Registra los datos del participante</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modal-buyer')" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Estado del Número</label>
+                    <select id="input-buyer-status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-semibold">
+                        <option value="sold">✅ Vendido (Pagado)</option>
+                        <option value="reserved">⏳ Apartado (Pendiente de pago)</option>
+                        <option value="available">⚪ Disponible (Liberar número)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nombre del Comprador</label>
+                    <input type="text" id="input-buyer-name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" placeholder="Ej: María Pérez">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Teléfono / WhatsApp (opcional)</label>
+                    <input type="tel" id="input-buyer-phone" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" placeholder="Ej: 04141234567 o +584141234567">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Notas adicionales (opcional)</label>
+                    <input type="text" id="input-buyer-notes" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" placeholder="Ej: Pagó por Pago Móvil Ref 4512">
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="openTicketFromBuyerModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs flex items-center gap-1.5 cursor-pointer" title="Generar comprobante visual en foto PNG">
+                    <i class="fa-solid fa-ticket"></i>
+                    <span>Ticket / WA</span>
+                </button>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeModal('modal-buyer')" class="px-3.5 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancelar</button>
+                    <button type="button" onclick="saveBuyerDetails()" class="px-4 py-2 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE VISTA PREVIA DEL COMPROBANTE DIGITAL (TICKET PNG PARA WHATSAPP) -->
+    <div id="modal-ticket" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-slate-100 rounded-3xl max-w-md w-full p-4 sm:p-5 shadow-2xl border border-slate-300 my-auto">
+            <!-- Barra superior del modal -->
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-receipt"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">Comprobante Digital (Foto)</h3>
+                        <p class="text-[11px] text-slate-500">Listo para descargar o enviar por WhatsApp</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modal-ticket')" class="w-8 h-8 rounded-full bg-white hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Selector inteligente si el comprador tiene varios números -->
+            <div id="ticket-multi-toggle-wrap" class="hidden mb-3 bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-700">
+                    <i class="fa-solid fa-layer-group text-indigo-600 mr-1"></i>
+                    Este cliente tiene <strong id="ticket-multi-count">2</strong> números:
+                </span>
+                <button type="button" id="btn-toggle-multi-numbers" onclick="toggleTicketMultiMode()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 cursor-pointer transition">
+                    Agrupar todos
+                </button>
+            </div>
+
+            <!-- ÁREA CAPTURABLE DEL BOLETO OFICIAL (html2canvas renderiza exactamente este bloque) -->
+            <div class="flex justify-center">
+                <div id="digital-ticket-card" class="w-full max-w-[360px] bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-200 relative">
+                    <!-- Cabecera del Ticket -->
+                    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-5 py-4 text-center relative">
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300 mb-0.5">Comprobante Oficial de Participación</div>
+                        <h4 id="ticket-raffle-title" class="text-xl font-extrabold uppercase tracking-wide leading-tight">GRAN RIFA</h4>
+                        
+                        <!-- Sello de Estado (PAGADO o APARTADO) -->
+                        <div class="mt-2.5 flex justify-center">
+                            <span id="ticket-status-badge" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-500 text-white shadow-sm">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span>PAGADO - CONFIRMADO</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Miniatura y Descripción del Premio -->
+                    <div class="p-4 bg-slate-50/70 border-b border-slate-100 flex items-center gap-3">
+                        <img id="ticket-prize-thumb" src="" alt="Premio" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 bg-white">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[10px] font-extrabold uppercase text-rose-600 tracking-wider">Premio del Sorteo</div>
+                            <p id="ticket-prize-desc" class="text-xs font-bold text-slate-800 line-clamp-2 leading-snug mt-0.5">
+                                1er Premio: Set de Cocina Antiadherente + Sangría + Toallas
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Sección Central: Número(s) Jugado(s) en Grande -->
+                    <div class="px-5 py-4 text-center relative ticket-perforated pb-5">
+                        <!-- Muescas laterales estilo boleto troquelado -->
+                        <span class="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 absolute -left-2.5 -bottom-2.5"></span>
+                        <span class="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 absolute -right-2.5 -bottom-2.5"></span>
+
+                        <div id="ticket-numbers-label" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                            Número Seleccionado
+                        </div>
+                        <div id="ticket-numbers-container" class="flex flex-wrap items-center justify-center gap-2">
+                            <span class="font-mono-num text-4xl font-extrabold bg-slate-900 text-amber-300 px-5 py-2 rounded-2xl shadow-sm tracking-wider">00</span>
+                        </div>
+                    </div>
+
+                    <!-- Detalles del Participante y Valor -->
+                    <div class="px-5 py-4 space-y-2.5 text-xs bg-white">
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <span class="text-slate-400 font-semibold">Participante:</span>
+                            <span id="ticket-buyer-name" class="font-extrabold text-slate-900 text-right truncate max-w-[190px]">Nombre del Cliente</span>
+                        </div>
+                        <div id="ticket-phone-row" class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <span class="text-slate-400 font-semibold">Teléfono:</span>
+                            <span id="ticket-buyer-phone" class="font-mono-num font-bold text-slate-700">-</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <span id="ticket-amount-label" class="text-slate-400 font-semibold">Total Pagado:</span>
+                            <span id="ticket-total-amount" class="font-mono-num font-extrabold text-emerald-700 text-sm">$5.00</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-400 font-semibold">Fecha Sorteo:</span>
+                            <span id="ticket-raffle-date" class="font-bold text-indigo-700">Por definir</span>
+                        </div>
+                    </div>
+
+                    <!-- Pie del Ticket con Folio de Verificación -->
+                    <div class="bg-slate-900 text-slate-300 px-5 py-2.5 flex items-center justify-between text-[10px]">
+                        <span class="font-mono-num text-slate-400">FOLIO: <strong id="ticket-folio" class="text-white">#RF-0000</strong></span>
+                        <span class="font-semibold text-amber-300">¡Mucha suerte! 🍀</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botones de Descarga y Envío Directo por WhatsApp -->
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" onclick="downloadTicketPNG()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer transition">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Descargar Ticket (PNG)</span>
+                </button>
+
+                <button type="button" onclick="shareTicketWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer transition">
+                    <i class="fa-brands fa-whatsapp text-base"></i>
+                    <span>Enviar por WhatsApp</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMACIÓN DE REINICIO -->
+    <div id="modal-reset" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">¿Reiniciar todo el sorteo?</h3>
+            <p class="text-xs text-slate-500 mt-1 mb-5">Se desmarcarán todos los números y se borrarán los nombres y pagos registrados. Esta acción no se puede deshacer.</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeModal('modal-reset')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancelar</button>
+                <button onclick="confirmReset()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Sí, reiniciar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Clave única para guardar en el navegador (localStorage)
+        const STORAGE_KEY = 'carton_rifa_pro_v3';
+        const SHEETS_URL_KEY = 'carton_rifa_sheets_url_v1';
+
+        // Estado inicial de la aplicación
+        let raffleState = {
+            title: 'GRAN RIFA',
+            prize: '1er Premio: Set de Cocina Antiadherente + Sangría + Toallas',
+            currency: '$',
+            priceAmount: 5.00,
+            date: 'Por definir',
+            winnerNumber: '',
+            prizeImage: '',
+            // Objeto donde la clave es '00'..'99' y el valor es { status: 'sold'|'reserved', buyer: '', phone: '', notes: '' }
+            numbers: {}
+        };
+
+        let sheetsWebAppUrl = '';
+        let syncDebounceTimer = null;
+        let activeNumberForModal = null;
+        let pressTimer = null;
+        let isLongPress = false;
+        let currentView = 'carton';
+        let toastTimeout = null;
+
+        // Formatear montos con la moneda configurada
+        function formatMoney(amount) {
+            const num = Number(amount) || 0;
+            const curr = (raffleState.currency || '$').trim();
+            return `${curr}${num.toFixed(2)}`;
+        }
+
+        // Mostrar notificación flotante (Toast) sin usar alert()
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+            if (!toast || !msgEl) return;
+
+            msgEl.textContent = message;
+            if (iconEl) {
+                iconEl.className = isError ? 'text-rose-400' : 'text-emerald-400';
+                iconEl.innerHTML = isError
+                    ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"></path></svg>`
+                    : `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>`;
+            }
+
+            toast.classList.remove('translate-y-[-150%]', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-[-150%]', 'opacity-0');
+            }, 3200);
+        }
+
+        // Actualizar encabezado del cartón, banner ganador y contadores
+        function renderHeaderAndStats() {
+            const titleEl = document.getElementById('display-title');
+            const prizeEl = document.getElementById('display-prize');
+            const priceEl = document.getElementById('display-price');
+            const dateEl = document.getElementById('display-date');
+            const prizeImgEl = document.getElementById('display-prize-image');
+            const photoLabelEl = document.getElementById('btn-photo-label');
+
+            if (titleEl) titleEl.textContent = raffleState.title || 'GRAN RIFA';
+            if (prizeEl) {
+                const rawPrize = raffleState.prize || '1er Premio: Set de Cocina Antiadherente + Sangría + Toallas';
+                if (rawPrize.includes(':')) {
+                    const idx = rawPrize.indexOf(':');
+                    const head = rawPrize.slice(0, idx + 1);
+                    const rest = rawPrize.slice(idx + 1);
+                    prizeEl.innerHTML = `<span class="text-rose-600">${escapeHtml(head)}</span>${escapeHtml(rest)}`;
+                } else {
+                    prizeEl.textContent = rawPrize;
+                }
+            }
+            if (priceEl) priceEl.textContent = formatMoney(raffleState.priceAmount);
+            if (dateEl) dateEl.textContent = raffleState.date || 'Por definir';
+
+            if (prizeImgEl) {
+                if (raffleState.prizeImage) {
+                    prizeImgEl.src = raffleState.prizeImage;
+                    if (photoLabelEl) photoLabelEl.textContent = 'Cambiar foto de premio';
+                } else {
+                    prizeImgEl.src = 'https://placehold.co/800x420/f8fafc/334155?text=Haz+clic+para+cargar+tu+foto+(premio.jpg)';
+                    if (photoLabelEl) photoLabelEl.textContent = 'Cargar foto de premio';
+                }
+            }
+
+            // Banner del número ganador si está definido
+            const winnerBanner = document.getElementById('winner-banner');
+            const winnerNumEl = document.getElementById('winner-banner-num');
+            const winnerNameEl = document.getElementById('winner-banner-name');
+            if (winnerBanner && winnerNumEl && winnerNameEl) {
+                if (raffleState.winnerNumber) {
+                    const winEntry = raffleState.numbers[raffleState.winnerNumber];
+                    winnerNumEl.textContent = raffleState.winnerNumber;
+                    winnerNameEl.textContent = winEntry && winEntry.buyer ? `— ${winEntry.buyer}` : '';
+                    winnerBanner.classList.remove('hidden');
+                } else {
+                    winnerBanner.classList.add('hidden');
+                }
+            }
+
+            // Contadores de disponibles, vendidos y apartados
+            const entries = Object.values(raffleState.numbers || {});
+            const soldCount = entries.filter(n => n && n.status === 'sold').length;
+            const reservedCount = entries.filter(n => n && n.status === 'reserved').length;
+            const availableCount = Math.max(0, 100 - soldCount - reservedCount);
+
+            const availEl = document.getElementById('count-available');
+            const soldEl = document.getElementById('count-sold');
+            const resEl = document.getElementById('count-reserved');
+            const resWrapEl = document.getElementById('legend-reserved-wrap');
+            const bottomAvailEl = document.getElementById('bottom-available-count');
+            const navAvailEl = document.getElementById('nav-available-count');
+
+            if (availEl) availEl.textContent = availableCount;
+            if (soldEl) soldEl.textContent = soldCount;
+            if (resEl) resEl.textContent = reservedCount;
+            if (resWrapEl) resWrapEl.classList.toggle('hidden', reservedCount === 0);
+            if (bottomAvailEl) bottomAvailEl.textContent = availableCount;
+            if (navAvailEl) navAvailEl.textContent = availableCount;
+        }
+
+        // Actualizar indicador visual de Google Sheets en barra y panel admin
+        function setSheetsSyncStatus(mode, customText = '') {
+            const dot = document.getElementById('sheets-status-dot');
+            const textEl = document.getElementById('sheets-status-text');
+            const badge = document.getElementById('sheets-status-badge');
+            const adminBadge = document.getElementById('admin-sheets-indicator');
+
+            let dotClass = 'bg-slate-500';
+            let label = customText || 'Local';
+            let adminHtml = `<span class="w-2 h-2 rounded-full bg-slate-400"></span><span>${customText || 'Sin URL configurada'}</span>`;
+            let adminClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 self-start sm:self-auto';
+
+            if (mode === 'syncing') {
+                dotClass = 'bg-amber-400 animate-pulse';
+                label = customText || 'Sincronizando...';
+                adminHtml = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span>${customText || 'Sincronizando con Sheets...'}</span>`;
+                adminClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 self-start sm:self-auto';
+            } else if (mode === 'synced') {
+                dotClass = 'bg-emerald-400';
+                label = customText || 'Guardado en Sheets';
+                adminHtml = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${customText || 'Guardado en Sheets'}</span>`;
+                adminClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 self-start sm:self-auto';
+            } else if (mode === 'error') {
+                dotClass = 'bg-rose-400';
+                label = customText || 'Revisar URL Sheets';
+                adminHtml = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>${customText || 'Error de conexión / Revisar URL'}</span>`;
+                adminClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 self-start sm:self-auto';
+            } else if (mode === 'ready') {
+                dotClass = 'bg-sky-400';
+                label = customText || 'Sheets listo';
+                adminHtml = `<span class="w-2 h-2 rounded-full bg-sky-500"></span><span>${customText || 'URL configurada'}</span>`;
+                adminClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 self-start sm:self-auto';
+            }
+
+            if (dot) dot.className = `w-2 h-2 rounded-full ${dotClass}`;
+            if (textEl) textEl.textContent = label;
+            if (badge) badge.title = `Estado Google Sheets: ${label}`;
+            if (adminBadge) {
+                adminBadge.className = adminClass;
+                adminBadge.innerHTML = adminHtml;
+            }
+        }
+
+        function saveSheetsUrlInput(val) {
+            sheetsWebAppUrl = (val || '').trim();
+            try {
+                localStorage.setItem(SHEETS_URL_KEY, sheetsWebAppUrl);
+            } catch (e) {
+                console.error('No se pudo guardar URL de Sheets en localStorage:', e);
+            }
+            if (sheetsWebAppUrl) {
+                setSheetsSyncStatus('ready', 'URL lista');
+            } else {
+                setSheetsSyncStatus('local', 'Sin URL configurada');
+            }
+        }
+
+        function toggleAppsScriptGuide() {
+            const box = document.getElementById('apps-script-guide');
+            const btnText = document.getElementById('btn-toggle-script-text');
+            if (!box) return;
+            const willOpen = box.classList.contains('hidden');
+            box.classList.toggle('hidden', !willOpen);
+            if (btnText) {
+                btnText.textContent = willOpen ? 'Ocultar Código de Apps Script' : 'Ver Código de Google Apps Script';
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const codeEl = document.getElementById('apps-script-code');
+            if (!codeEl) return;
+            const scriptText = codeEl.textContent;
+            const tempArea = document.createElement('textarea');
+            tempArea.value = scriptText;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempArea);
+            showToast('¡Código de Google Apps Script copiado!');
+        }
+
+        // Consultar ('GET') datos guardados en Google Sheets al iniciar o a solicitud del usuario
+        async function loadFromGoogleSheets(showFeedback = false) {
+            const url = (sheetsWebAppUrl || '').trim();
+            if (!url) {
+                if (showFeedback) showToast('Primero pega la URL de tu Web App de Google Apps Script', true);
+                return false;
+            }
+
+            setSheetsSyncStatus('syncing', 'Leyendo Sheets...');
+            try {
+                const separator = url.includes('?') ? '&' : '?';
+                const resp = await fetch(`${url}${separator}action=read&_ts=${Date.now()}`, {
+                    method: 'GET',
+                    mode: 'cors'
+                });
+
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}`);
+                }
+
+                const data = await resp.json();
+                if (!data || data.ok === false) {
+                    throw new Error(data?.error || 'Respuesta inválida de Apps Script');
+                }
+
+                if (data.config && typeof data.config === 'object') {
+                    raffleState.title = data.config.title || raffleState.title;
+                    raffleState.prize = data.config.prize || raffleState.prize;
+                    raffleState.currency = data.config.currency || raffleState.currency;
+                    if (data.config.priceAmount !== undefined && !isNaN(Number(data.config.priceAmount))) {
+                        raffleState.priceAmount = Number(data.config.priceAmount);
+                    }
+                    if (data.config.date !== undefined && data.config.date !== '') {
+                        raffleState.date = data.config.date;
+                    }
+                    raffleState.winnerNumber = data.config.winnerNumber || '';
+                }
+
+                if (data.numbers && typeof data.numbers === 'object') {
+                    const cleaned = {};
+                    Object.keys(data.numbers).forEach(k => {
+                        const numKey = String(k).padStart(2, '0');
+                        const item = data.numbers[k];
+                        if (item && (item.status === 'sold' || item.status === 'reserved')) {
+                            cleaned[numKey] = {
+                                status: item.status,
+                                buyer: String(item.buyer || ''),
+                                phone: String(item.phone || ''),
+                                notes: String(item.notes || '')
+                            };
+                        }
+                    });
+                    raffleState.numbers = cleaned;
+                }
+
+                persistState(true, false);
+                renderGrid();
+                if (currentView === 'admin') {
+                    populateAdminConfigForm();
+                    renderAdminStats();
+                    renderAdminTable();
+                }
+
+                const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                setSheetsSyncStatus('synced', `Sheets ${nowTime}`);
+                if (showFeedback) showToast('Datos cargados desde Google Sheets');
+                return true;
+            } catch (err) {
+                console.warn('No se pudo leer desde Google Sheets (usando datos locales):', err);
+                setSheetsSyncStatus('error', 'Revisar URL Sheets');
+                if (showFeedback) {
+                    showToast('No se pudo conectar con Google Sheets. Revisa la URL y permisos del Web App.', true);
+                }
+                return false;
+            }
+        }
+
+        // Enviar ('POST') actualización hacia Google Sheets
+        async function syncToGoogleSheets(showFeedback = false) {
+            const url = (sheetsWebAppUrl || '').trim();
+            if (!url) {
+                if (showFeedback) showToast('Guardado en este dispositivo. Agrega la URL de Sheets para sincronizar en la nube.', false);
+                return false;
+            }
+
+            setSheetsSyncStatus('syncing', 'Sincronizando...');
+            try {
+                const payload = {
+                    config: {
+                        title: raffleState.title,
+                        prize: raffleState.prize,
+                        currency: raffleState.currency,
+                        priceAmount: Number(raffleState.priceAmount) || 0,
+                        date: raffleState.date,
+                        winnerNumber: raffleState.winnerNumber || ''
+                    },
+                    numbers: raffleState.numbers
+                };
+
+                // Usamos text/plain para evitar preflight CORS innecesario en Google Apps Script Web Apps
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}`);
+                }
+
+                const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                setSheetsSyncStatus('synced', `Guardado en Sheets (${nowTime})`);
+                if (showFeedback) showToast('¡Sincronizado con Google Sheets!');
+                return true;
+            } catch (err) {
+                console.error('Error al sincronizar con Google Sheets:', err);
+                setSheetsSyncStatus('error', 'Revisar URL Sheets');
+                if (showFeedback) {
+                    showToast('Guardado localmente, pero falló el envío a Google Sheets. Revisa la URL.', true);
+                }
+                return false;
+            }
+        }
+
+        // Programar sincronización automática con leve espera para no saturar al escribir rápido
+        function scheduleSheetsSync() {
+            if (!sheetsWebAppUrl) return;
+            setSheetsSyncStatus('syncing', 'Pendiente...');
+            clearTimeout(syncDebounceTimer);
+            syncDebounceTimer = setTimeout(() => {
+                syncToGoogleSheets(false);
+            }, 900);
+        }
+
+        // Cambiar entre Vista Cartón y Panel Administración
+        function switchView(viewName) {
+            currentView = viewName;
+            const viewCarton = document.getElementById('view-carton');
+            const viewAdmin = document.getElementById('view-admin');
+            const btnCarton = document.getElementById('tab-btn-carton');
+            const btnAdmin = document.getElementById('tab-btn-admin');
+
+            if (viewName === 'carton') {
+                viewCarton.classList.remove('hidden');
+                viewAdmin.classList.add('hidden');
+
+                btnCarton.classList.add('bg-blue-600', 'text-white', 'shadow-xs');
+                btnCarton.classList.remove('text-slate-300', 'hover:text-white');
+
+                btnAdmin.classList.remove('bg-blue-600', 'text-white', 'shadow-xs');
+                btnAdmin.classList.add('text-slate-300', 'hover:text-white');
+
+                renderGrid();
+            } else {
+                viewCarton.classList.add('hidden');
+                viewAdmin.classList.remove('hidden');
+
+                btnAdmin.classList.add('bg-blue-600', 'text-white', 'shadow-xs');
+                btnAdmin.classList.remove('text-slate-300', 'hover:text-white');
+
+                btnCarton.classList.remove('bg-blue-600', 'text-white', 'shadow-xs');
+                btnCarton.classList.add('text-slate-300', 'hover:text-white');
+
+                populateAdminConfigForm();
+                renderAdminStats();
+                renderAdminTable();
+            }
+        }
+
+        // Cargar datos guardados (incluyendo migración suave desde versión anterior si existe)
+        function loadState() {
+            try {
+                sheetsWebAppUrl = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
+                const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('carton_rifa_data_v2');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    raffleState = { ...raffleState, ...parsed };
+
+                    // Migrar precio antiguo en texto si existía
+                    if (typeof parsed.price === 'string' && parsed.priceAmount === undefined) {
+                        const numMatch = parsed.price.replace(/[^0-9.]/g, '');
+                        if (numMatch) raffleState.priceAmount = parseFloat(numMatch);
+                    }
+
+                    // Normalizar entradas de números
+                    Object.keys(raffleState.numbers).forEach(num => {
+                        const entry = raffleState.numbers[num];
+                        if (entry && entry.sold && !entry.status) {
+                            entry.status = 'sold';
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Error al leer datos guardados:', error);
+            }
+
+            if (sheetsWebAppUrl) {
+                setSheetsSyncStatus('ready', 'URL lista');
+            } else {
+                setSheetsSyncStatus('local', 'Local');
+            }
+        }
+
+        // Guardar datos en localStorage y opcionalmente encolar sincronización con Sheets
+        function persistState(showTime = true, triggerCloudSync = true) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(raffleState));
+                if (showTime) {
+                    const now = new Date();
+                    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    const labelEl = document.getElementById('last-saved-label');
+                    if (labelEl) labelEl.textContent = `Guardado a las ${timeStr}`;
+                }
+                if (triggerCloudSync && sheetsWebAppUrl) {
+                    scheduleSheetsSync();
+                }
+            } catch (error) {
+                showToast('La imagen es muy pesada para guardar; usa una más ligera', true);
+            }
+        }
+
+        // Procesar y guardar la foto del premio
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxWidth = 900;
+                    const scale = Math.min(1, maxWidth / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    raffleState.prizeImage = canvas.toDataURL('image/jpeg', 0.85);
+                    persistState(true);
+                    renderHeaderAndStats();
+                    showToast('¡Foto del premio cargada y guardada!');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function manualSave() {
+            persistState(true, false);
+            if (sheetsWebAppUrl) {
+                syncToGoogleSheets(true);
+            } else {
+                showToast('¡Progreso guardado en este dispositivo!');
+            }
+        }
+
+        // Construir cuadrícula del 00 al 99 (Vista Cartón)
+        function renderGrid() {
+            const grid = document.getElementById('numbers-grid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < 100; i++) {
+                const numStr = i.toString().padStart(2, '0');
+                const entry = raffleState.numbers[numStr];
+                const status = entry ? entry.status : 'available';
+                const isSold = status === 'sold';
+                const isReserved = status === 'reserved';
+                const isWinner = raffleState.winnerNumber === numStr;
+                const hasBuyer = (isSold || isReserved) && entry.buyer && entry.buyer.trim() !== '';
+
+                const cell = document.createElement('button');
+                cell.type = 'button';
+                cell.dataset.num = numStr;
+                cell.title = hasBuyer
+                    ? `${numStr} - ${entry.buyer} (${isSold ? 'Pagado' : 'Apartado'})`
+                    : (isSold ? `${numStr} - VENDIDO` : (isReserved ? `${numStr} - APARTADO` : `${numStr} - Disponible`));
+
+                let stateClasses = 'bg-white hover:bg-blue-50 text-slate-900 border-slate-300 hover:border-blue-500 font-extrabold shadow-2xs';
+                if (isSold) stateClasses = 'sold font-extrabold';
+                if (isReserved) stateClasses = 'reserved font-extrabold';
+                if (isWinner) stateClasses += ' winner';
+
+                cell.className = `number-cell relative aspect-square rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer focus:outline-none ${stateClasses}`;
+
+                cell.innerHTML = `
+                    ${(isSold || isReserved) ? `<span class="text-[8px] sm:text-[9px] leading-none opacity-90">${isWinner ? '🏆' : '✕'}</span>` : ''}
+                    <span class="num-text font-mono-num text-sm sm:text-lg leading-tight">${numStr}</span>
+                    ${isSold ? `<span class="text-[7px] sm:text-[8px] font-extrabold tracking-tighter uppercase leading-none mt-0.5 text-emerald-100">VENDIDO</span>` : ''}
+                    ${isReserved ? `<span class="text-[7px] sm:text-[8px] font-extrabold tracking-tighter uppercase leading-none mt-0.5 text-amber-100">APARTADO</span>` : ''}
+                    ${hasBuyer ? `<span class="no-export absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-300" title="${entry.buyer}"></span>` : ''}
+                `;
+
+                // Clic izquierdo: marcar o desmarcar instantáneamente
+                cell.addEventListener('click', () => {
+                    if (isLongPress) {
+                        isLongPress = false;
+                        return;
+                    }
+                    toggleNumberQuick(numStr);
+                });
+
+                // Clic derecho: abrir modal para asignar comprador
+                cell.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    openBuyerModal(numStr);
+                });
+
+                // Pulsación larga en móvil: abrir modal para asignar comprador
+                cell.addEventListener('touchstart', () => {
+                    isLongPress = false;
+                    pressTimer = setTimeout(() => {
+                        isLongPress = true;
+                        openBuyerModal(numStr);
+                    }, 550);
+                }, { passive: true });
+
+                cell.addEventListener('touchend', () => clearTimeout(pressTimer));
+                cell.addEventListener('touchmove', () => clearTimeout(pressTimer));
+
+                grid.appendChild(cell);
+            }
+
+            renderHeaderAndStats();
+        }
+
+        // Alternar estado rápido desde Vista Cartón
+        function toggleNumberQuick(numStr) {
+            const current = raffleState.numbers[numStr];
+            if (current && (current.status === 'sold' || current.status === 'reserved')) {
+                delete raffleState.numbers[numStr];
+            } else {
+                raffleState.numbers[numStr] = {
+                    status: 'sold',
+                    buyer: current ? (current.buyer || '') : '',
+                    phone: current ? (current.phone || '') : '',
+                    notes: current ? (current.notes || '') : ''
+                };
+            }
+            persistState(true);
+            renderGrid();
+        }
+
+        // =====================================================================
+        // FUNCIONES DEL PANEL ADMINISTRACIÓN
+        // =====================================================================
+
+        function populateAdminConfigForm() {
+            document.getElementById('admin-input-title').value = raffleState.title;
+            document.getElementById('admin-input-prize').value = raffleState.prize;
+            document.getElementById('admin-input-currency').value = raffleState.currency;
+            document.getElementById('admin-input-price').value = raffleState.priceAmount;
+            document.getElementById('admin-input-date').value = raffleState.date;
+
+            // Llenar selector de número ganador (00-99)
+            const winnerSelect = document.getElementById('admin-input-winner');
+            winnerSelect.innerHTML = '<option value="">-- Sin definir aún --</option>';
+            for (let i = 0; i < 100; i++) {
+                const numStr = i.toString().padStart(2, '0');
+                const entry = raffleState.numbers[numStr];
+                const labelExtra = (entry && entry.buyer) ? ` - ${entry.buyer}` : '';
+                const opt = document.createElement('option');
+                opt.value = numStr;
+                opt.textContent = `Número ${numStr}${labelExtra}`;
+                if (raffleState.winnerNumber === numStr) opt.selected = true;
+                winnerSelect.appendChild(opt);
+            }
+        }
+
+        function saveAdminConfig() {
+            raffleState.title = document.getElementById('admin-input-title').value.trim() || 'GRAN RIFA';
+            raffleState.prize = document.getElementById('admin-input-prize').value.trim() || '1er Premio: Set de Cocina Antiadherente + Sangría + Toallas';
+            raffleState.currency = document.getElementById('admin-input-currency').value.trim() || '$';
+            const parsedPrice = parseFloat(document.getElementById('admin-input-price').value);
+            raffleState.priceAmount = isNaN(parsedPrice) ? 0 : parsedPrice;
+            raffleState.date = document.getElementById('admin-input-date').value.trim() || 'Por definir';
+            raffleState.winnerNumber = document.getElementById('admin-input-winner').value;
+
+            persistState(true);
+            renderHeaderAndStats();
+            renderAdminStats();
+            showToast('Configuración del sorteo actualizada');
+        }
+
+        function renderAdminStats() {
+            const entries = Object.values(raffleState.numbers);
+            const soldCount = entries.filter(n => n && n.status === 'sold').length;
+            const reservedCount = entries.filter(n => n && n.status === 'reserved').length;
+            const availableCount = 100 - soldCount - reservedCount;
+
+            const price = Number(raffleState.priceAmount) || 0;
+            const collectedMoney = soldCount * price;
+            const pendingMoney = reservedCount * price;
+            const goalMoney = 100 * price;
+            const progressPct = Math.round((soldCount / 100) * 100);
+
+            document.getElementById('stat-sold-total').textContent = soldCount;
+            document.getElementById('stat-available-total').textContent = availableCount;
+            document.getElementById('stat-reserved-total').textContent = reservedCount;
+
+            document.getElementById('stat-money-collected').textContent = formatMoney(collectedMoney);
+            document.getElementById('stat-money-pending').textContent = formatMoney(pendingMoney);
+            document.getElementById('stat-money-goal').textContent = formatMoney(goalMoney);
+            document.getElementById('stat-progress-pct').textContent = `${progressPct}%`;
+            document.getElementById('nav-available-count').textContent = availableCount;
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('admin-table-body');
+            const searchQuery = document.getElementById('admin-search').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('admin-filter-status').value;
+
+            let rowsHtml = '';
+            let matchCount = 0;
+
+            for (let i = 0; i < 100; i++) {
+                const numStr = i.toString().padStart(2, '0');
+                const entry = raffleState.numbers[numStr] || { status: 'available', buyer: '', phone: '', notes: '' };
+                const status = entry.status || 'available';
+
+                // Aplicar filtro de estado
+                if (statusFilter === 'occupied' && status === 'available') continue;
+                if (statusFilter === 'sold' && status !== 'sold') continue;
+                if (statusFilter === 'reserved' && status !== 'reserved') continue;
+                if (statusFilter === 'available' && status !== 'available') continue;
+
+                // Aplicar búsqueda por número, nombre o teléfono
+                if (searchQuery) {
+                    const matchNum = numStr.includes(searchQuery);
+                    const matchBuyer = (entry.buyer || '').toLowerCase().includes(searchQuery);
+                    const matchPhone = (entry.phone || '').toLowerCase().includes(searchQuery);
+                    if (!matchNum && !matchBuyer && !matchPhone) continue;
+                }
+
+                matchCount++;
+
+                let badgeHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">Disponible</span>`;
+                if (status === 'sold') {
+                    badgeHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✅ Vendido</span>`;
+                } else if (status === 'reserved') {
+                    badgeHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">⏳ Apartado</span>`;
+                }
+
+                const isWinner = raffleState.winnerNumber === numStr;
+
+                rowsHtml += `
+                    <tr class="hover:bg-slate-50/90 transition ${isWinner ? 'bg-amber-50/70' : ''}">
+                        <td class="py-2.5 px-3 sm:px-4 font-mono-num font-extrabold text-slate-900">
+                            ${numStr} ${isWinner ? '🏆' : ''}
+                        </td>
+                        <td class="py-2.5 px-3 sm:px-4">${badgeHtml}</td>
+                        <td class="py-2.5 px-3 sm:px-4 font-medium text-slate-800">
+                            ${entry.buyer ? escapeHtml(entry.buyer) : '<span class="text-slate-400 italic text-xs">Sin asignar</span>'}
+                        </td>
+                        <td class="py-2.5 px-3 sm:px-4 hidden md:table-cell text-slate-600 font-mono-num text-xs">
+                            ${entry.phone ? escapeHtml(entry.phone) : '-'}
+                        </td>
+                        <td class="py-2.5 px-3 sm:px-4 hidden lg:table-cell text-slate-500 text-xs max-w-[180px] truncate">
+                            ${entry.notes ? escapeHtml(entry.notes) : '-'}
+                        </td>
+                        <td class="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap space-x-1">
+                            ${status !== 'available' ? `
+                                <button onclick="openTicketModal('${numStr}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer" title="Generar comprobante en foto para WhatsApp">
+                                    <i class="fa-solid fa-ticket"></i>
+                                    <span>Ticket / WA</span>
+                                </button>
+                            ` : ''}
+                            <button onclick="openBuyerModal('${numStr}')" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 cursor-pointer">
+                                ${status === 'available' ? 'Asignar' : 'Editar'}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }
+
+            if (matchCount === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No se encontraron números con ese criterio de búsqueda.</td></tr>`;
+            } else {
+                tbody.innerHTML = rowsHtml;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Copiar lista de disponibles para estados de WhatsApp
+        function copyAvailableNumbers() {
+            const availableList = [];
+            for (let i = 0; i < 100; i++) {
+                const numStr = i.toString().padStart(2, '0');
+                const entry = raffleState.numbers[numStr];
+                if (!entry || entry.status === 'available') {
+                    availableList.push(numStr);
+                }
+            }
+
+            const textToCopy = `🎟️ *${raffleState.title}*\n🏆 ${raffleState.prize}\n💰 Valor: ${formatMoney(raffleState.priceAmount)}\n📅 Sorteo: ${raffleState.date}\n\n✅ *NÚMEROS DISPONIBLES (${availableList.length}):*\n${availableList.join(' - ')}`;
+
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = textToCopy;
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextarea);
+
+            showToast(`¡${availableList.length} números disponibles copiados para WhatsApp!`);
+        }
+
+        // =====================================================================
+        // GENERADOR DE COMPROBANTE VISUAL EN FOTO (TICKET DIGITAL PNG)
+        // =====================================================================
+        let currentTicketNum = null;
+        let currentTicketRelatedNums = [];
+        let ticketGroupAllNumbers = false;
+
+        function openTicketModal(numStr) {
+            const entry = raffleState.numbers[numStr];
+            if (!entry || entry.status === 'available') {
+                showToast('Asigna o marca el número primero para generar su ticket', true);
+                return;
+            }
+
+            currentTicketNum = numStr;
+            ticketGroupAllNumbers = false;
+
+            // Buscar si el mismo comprador (por teléfono o nombre exacto) tiene otros números activos
+            currentTicketRelatedNums = [numStr];
+            const cleanTargetPhone = (entry.phone || '').replace(/[^0-9]/g, '');
+            const cleanTargetName = (entry.buyer || '').trim().toLowerCase();
+
+            if (cleanTargetPhone.length >= 6 || cleanTargetName.length >= 3) {
+                const found = [];
+                for (let i = 0; i < 100; i++) {
+                    const candidateNum = i.toString().padStart(2, '0');
+                    const candidateEntry = raffleState.numbers[candidateNum];
+                    if (!candidateEntry || candidateEntry.status === 'available') continue;
+                    const candPhone = (candidateEntry.phone || '').replace(/[^0-9]/g, '');
+                    const candName = (candidateEntry.buyer || '').trim().toLowerCase();
+
+                    const samePhone = cleanTargetPhone.length >= 6 && candPhone === cleanTargetPhone;
+                    const sameName = !cleanTargetPhone && cleanTargetName.length >= 3 && candName === cleanTargetName;
+                    if (samePhone || sameName) {
+                        found.push(candidateNum);
+                    }
+                }
+                if (found.length > 1) {
+                    currentTicketRelatedNums = found;
+                }
+            }
+
+            const multiWrap = document.getElementById('ticket-multi-toggle-wrap');
+            const multiCountEl = document.getElementById('ticket-multi-count');
+            if (multiWrap && multiCountEl) {
+                if (currentTicketRelatedNums.length > 1) {
+                    multiCountEl.textContent = currentTicketRelatedNums.length;
+                    multiWrap.classList.remove('hidden');
+                } else {
+                    multiWrap.classList.add('hidden');
+                }
+            }
+
+            renderTicketPreviewContent();
+            openModal('modal-ticket');
+        }
+
+        function toggleTicketMultiMode() {
+            ticketGroupAllNumbers = !ticketGroupAllNumbers;
+            renderTicketPreviewContent();
+        }
+
+        function renderTicketPreviewContent() {
+            const numStr = currentTicketNum || '00';
+            const entry = raffleState.numbers[numStr] || { status: 'sold', buyer: 'Participante', phone: '' };
+            const numsToShow = ticketGroupAllNumbers ? currentTicketRelatedNums : [numStr];
+            const isReserved = numsToShow.some(n => (raffleState.numbers[n]?.status) === 'reserved');
+            const totalValue = (Number(raffleState.priceAmount) || 0) * numsToShow.length;
+
+            const btnToggle = document.getElementById('btn-toggle-multi-numbers');
+            if (btnToggle) {
+                btnToggle.textContent = ticketGroupAllNumbers
+                    ? `Mostrar solo #${numStr}`
+                    : `Agrupar todos (${currentTicketRelatedNums.length})`;
+            }
+
+            const titleEl = document.getElementById('ticket-raffle-title');
+            const badgeEl = document.getElementById('ticket-status-badge');
+            const thumbEl = document.getElementById('ticket-prize-thumb');
+            const descEl = document.getElementById('ticket-prize-desc');
+            const numsLabelEl = document.getElementById('ticket-numbers-label');
+            const numsContainerEl = document.getElementById('ticket-numbers-container');
+            const buyerNameEl = document.getElementById('ticket-buyer-name');
+            const phoneRowEl = document.getElementById('ticket-phone-row');
+            const buyerPhoneEl = document.getElementById('ticket-buyer-phone');
+            const amountLabelEl = document.getElementById('ticket-amount-label');
+            const totalAmountEl = document.getElementById('ticket-total-amount');
+            const dateEl = document.getElementById('ticket-raffle-date');
+            const folioEl = document.getElementById('ticket-folio');
+
+            if (titleEl) titleEl.textContent = raffleState.title || 'GRAN RIFA';
+
+            if (badgeEl) {
+                if (isReserved) {
+                    badgeEl.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500 text-white shadow-sm';
+                    badgeEl.innerHTML = `<i class="fa-solid fa-clock"></i><span>APARTADO - PENDIENTE</span>`;
+                } else {
+                    badgeEl.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-500 text-white shadow-sm';
+                    badgeEl.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>PAGADO - CONFIRMADO</span>`;
+                }
+            }
+
+            if (thumbEl) {
+                thumbEl.src = raffleState.prizeImage || 'https://placehold.co/160x160/f1f5f9/334155?text=Premio';
+            }
+            if (descEl) {
+                descEl.textContent = raffleState.prize || '1er Premio: Set de Cocina Antiadherente + Sangría + Toallas';
+            }
+
+            if (numsLabelEl) {
+                numsLabelEl.textContent = numsToShow.length > 1
+                    ? `Números Seleccionados (${numsToShow.length})`
+                    : 'Número Seleccionado';
+            }
+
+            if (numsContainerEl) {
+                numsContainerEl.innerHTML = numsToShow.map(n => `
+                    <span class="font-mono-num ${numsToShow.length > 2 ? 'text-2xl px-3.5 py-1.5' : 'text-4xl px-5 py-2'} font-extrabold bg-slate-900 text-amber-300 rounded-2xl shadow-sm tracking-wider">${n}</span>
+                `).join('');
+            }
+
+            if (buyerNameEl) buyerNameEl.textContent = entry.buyer || 'Participante';
+            if (phoneRowEl && buyerPhoneEl) {
+                if (entry.phone) {
+                    phoneRowEl.classList.remove('hidden');
+                    buyerPhoneEl.textContent = entry.phone;
+                } else {
+                    phoneRowEl.classList.add('hidden');
+                }
+            }
+
+            if (amountLabelEl) amountLabelEl.textContent = isReserved ? 'Monto Apartado:' : 'Total Pagado:';
+            if (totalAmountEl) totalAmountEl.textContent = formatMoney(totalValue);
+            if (dateEl) dateEl.textContent = raffleState.date || 'Por definir';
+            if (folioEl) folioEl.textContent = `#RF-${numsToShow.join('-')}`;
+        }
+
+        // Renderizar el ticket HTML a Blob/DataURL PNG de alta nitidez (con respaldo Canvas nativo si html2canvas falla o no hay red)
+        async function buildFallbackTicketCanvas() {
+            const numStr = currentTicketNum || '00';
+            const entry = raffleState.numbers[numStr] || {};
+            const numsToShow = ticketGroupAllNumbers ? currentTicketRelatedNums : [numStr];
+            const isReserved = numsToShow.some(n => (raffleState.numbers[n]?.status) === 'reserved');
+            const totalValue = (Number(raffleState.priceAmount) || 0) * numsToShow.length;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 720;
+            canvas.height = 920;
+            const ctx = canvas.getContext('2d');
+
+            // Fondo general
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Tarjeta blanca
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(36, 36, canvas.width - 72, canvas.height - 72);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+            // Cabecera oscura
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(36, 36, canvas.width - 72, 185);
+
+            ctx.fillStyle = '#fcd34d';
+            ctx.font = 'bold 20px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('COMPROBANTE OFICIAL DE PARTICIPACIÓN', canvas.width / 2, 82);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 44px Inter, sans-serif';
+            ctx.fillText((raffleState.title || 'GRAN RIFA').toUpperCase(), canvas.width / 2, 140);
+
+            // Sello Pagado / Apartado
+            ctx.fillStyle = isReserved ? '#f59e0b' : '#10b981';
+            ctx.fillRect(210, 162, 300, 38);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 18px Inter, sans-serif';
+            ctx.fillText(isReserved ? 'APARTADO - PENDIENTE' : 'PAGADO - CONFIRMADO', canvas.width / 2, 187);
+
+            // Premio
+            ctx.fillStyle = '#e11d48';
+            ctx.font = 'bold 18px Inter, sans-serif';
+            ctx.fillText('PREMIO DEL SORTEO', canvas.width / 2, 265);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            const prizeText = (raffleState.prize || '').slice(0, 52);
+            ctx.fillText(prizeText, canvas.width / 2, 300);
+
+            // Números destacados
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 18px Inter, sans-serif';
+            ctx.fillText(numsToShow.length > 1 ? `NÚMEROS (${numsToShow.length})` : 'NÚMERO SELECCIONADO', canvas.width / 2, 365);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(140, 388, canvas.width - 280, 110);
+            ctx.fillStyle = '#fcd34d';
+            ctx.font = 'bold 44px monospace';
+            ctx.fillText(numsToShow.join(' · '), canvas.width / 2, 458);
+
+            // Datos del comprador
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#475569';
+            ctx.font = 'bold 20px Inter, sans-serif';
+            ctx.fillText('Participante:', 85, 565);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(entry.buyer || 'Participante', 260, 565);
+
+            ctx.fillStyle = '#475569';
+            ctx.fillText('Teléfono:', 85, 615);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(entry.phone || '-', 260, 615);
+
+            ctx.fillStyle = '#475569';
+            ctx.fillText(isReserved ? 'Monto Apartado:' : 'Total Pagado:', 85, 665);
+            ctx.fillStyle = '#047857';
+            ctx.fillText(formatMoney(totalValue), 260, 665);
+
+            ctx.fillStyle = '#475569';
+            ctx.fillText('Fecha Sorteo:', 85, 715);
+            ctx.fillStyle = '#4338ca';
+            ctx.fillText(raffleState.date || 'Por definir', 260, 715);
+
+            // Pie del ticket
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(36, 785, canvas.width - 72, 99);
+            ctx.fillStyle = '#fcd34d';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('¡MUCHA SUERTE EN EL SORTEO!', canvas.width / 2, 843);
+
+            return canvas;
+        }
+
+        async function generateTicketCanvas() {
+            const ticketEl = document.getElementById('digital-ticket-card');
+            try {
+                if (typeof html2canvas === 'function') {
+                    return await html2canvas(ticketEl, {
+                        scale: 2.5,
+                        backgroundColor: '#ffffff',
+                        useCORS: true
+                    });
+                }
+            } catch (err) {
+                console.warn('html2canvas no disponible o falló, usando respaldo Canvas nativo:', err);
+            }
+            return await buildFallbackTicketCanvas();
+        }
+
+        async function downloadTicketPNG() {
+            if (!currentTicketNum) return;
+            showToast('Generando ticket en imagen...');
+            try {
+                const canvas = await generateTicketCanvas();
+                const numsLabel = ticketGroupAllNumbers && currentTicketRelatedNums.length > 1
+                    ? currentTicketRelatedNums.join('_')
+                    : currentTicketNum;
+
+                const link = document.createElement('a');
+                link.download = `ticket_rifa_${numsLabel}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('¡Ticket descargado en formato PNG!');
+            } catch (err) {
+                console.error(err);
+                showToast('No se pudo generar la imagen del ticket', true);
+            }
+        }
+
+        async function shareTicketWhatsApp() {
+            if (!currentTicketNum) return;
+            const entry = raffleState.numbers[currentTicketNum] || {};
+            const numsToShow = ticketGroupAllNumbers ? currentTicketRelatedNums : [currentTicketNum];
+            const buyerName = entry.buyer || 'Participante';
+            const cleanPhone = (entry.phone || '').replace(/[^0-9]/g, '');
+            const fileName = `ticket_rifa_${numsToShow.join('_')}.png`;
+            const textCaption = `Hola *${buyerName}*, aquí tienes tu comprobante oficial de *${raffleState.title}* (N° *${numsToShow.join(', ')}*). ¡Mucha suerte! 🍀`;
+
+            showToast('Preparando comprobante en foto...');
+
+            try {
+                const canvas = await generateTicketCanvas();
+
+                // Convertir canvas a Blob y File
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                const file = new File([blob], fileName, { type: 'image/png' });
+
+                // Si el dispositivo/navegador soporta compartir archivos directamente (Móviles Android/iOS)
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: `Comprobante ${raffleState.title}`,
+                        text: textCaption
+                    });
+                    showToast('¡Comprobante compartido!');
+                    return;
+                }
+
+                // Fallback para PC / navegadores sin Web Share de archivos:
+                // 1. Descarga automáticamente la imagen PNG
+                const link = document.createElement('a');
+                link.download = fileName;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+                // 2. Abre WhatsApp Web / App con el chat del cliente listo para pegar/arrastrar la foto
+                showToast('Ticket descargado. Abriendo WhatsApp para adjuntar la foto...');
+                setTimeout(() => {
+                    const waUrl = cleanPhone
+                        ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(textCaption)}`
+                        : `https://wa.me/?text=${encodeURIComponent(textCaption)}`;
+                    window.open(waUrl, '_blank');
+                }, 600);
+
+            } catch (err) {
+                // Si el usuario cancela el menú compartir nativo, no mostrar error grave
+                if (err && err.name === 'AbortError') return;
+                console.error(err);
+                showToast('Error al preparar el envío por WhatsApp', true);
+            }
+        }
+
+        // --- MODAL DE ASIGNACIÓN DE COMPRADOR ---
+        function openBuyerModal(numStr) {
+            activeNumberForModal = numStr;
+            const entry = raffleState.numbers[numStr] || { status: 'sold', buyer: '', phone: '', notes: '' };
+
+            document.getElementById('buyer-modal-number').textContent = numStr;
+            // Si estaba libre, sugerimos 'sold' por defecto al abrir el modal para asignar
+            document.getElementById('input-buyer-status').value = entry.status === 'available' ? 'sold' : entry.status;
+            document.getElementById('input-buyer-name').value = entry.buyer || '';
+            document.getElementById('input-buyer-phone').value = entry.phone || '';
+            document.getElementById('input-buyer-notes').value = entry.notes || '';
+
+            openModal('modal-buyer');
+            setTimeout(() => document.getElementById('input-buyer-name').focus(), 100);
+        }
+
+        function saveBuyerDetails() {
+            if (!activeNumberForModal) return;
+            const status = document.getElementById('input-buyer-status').value;
+            const buyer = document.getElementById('input-buyer-name').value.trim();
+            const phone = document.getElementById('input-buyer-phone').value.trim();
+            const notes = document.getElementById('input-buyer-notes').value.trim();
+
+            if (status === 'available') {
+                delete raffleState.numbers[activeNumberForModal];
+            } else {
+                raffleState.numbers[activeNumberForModal] = { status, buyer, phone, notes };
+            }
+
+            persistState(true);
+            renderGrid();
+            if (currentView === 'admin') {
+                populateAdminConfigForm();
+                renderAdminStats();
+                renderAdminTable();
+            }
+            closeModal('modal-buyer');
+            showToast(`Número ${activeNumberForModal} actualizado`);
+        }
+
+        function openTicketFromBuyerModal() {
+            const targetNum = activeNumberForModal;
+            saveBuyerDetails();
+            if (targetNum && raffleState.numbers[targetNum]) {
+                openTicketModal(targetNum);
+            }
+        }
+
+        // --- RESPALDO JSON Y REINICIO ---
+        function exportBackupJSON() {
+            const dataStr = JSON.stringify(raffleState, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `respaldo_rifa_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Respaldo JSON descargado');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported && typeof imported === 'object' && imported.numbers) {
+                        raffleState = { ...raffleState, ...imported };
+                        persistState(true);
+                        renderGrid();
+                        populateAdminConfigForm();
+                        renderAdminStats();
+                        renderAdminTable();
+                        showToast('¡Respaldo restaurado correctamente!');
+                    } else {
+                        showToast('El archivo JSON no tiene un formato válido', true);
+                    }
+                } catch (err) {
+                    showToast('Error al leer el archivo JSON', true);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function openResetModal() {
+            openModal('modal-reset');
+        }
+
+        function confirmReset() {
+            raffleState.numbers = {};
+            raffleState.winnerNumber = '';
+            persistState(true);
+            renderGrid();
+            if (currentView === 'admin') {
+                populateAdminConfigForm();
+                renderAdminStats();
+                renderAdminTable();
+            }
+            closeModal('modal-reset');
+            showToast('Sorteo reiniciado por completo');
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // Exportar el cartón como imagen PNG de alta calidad
+        async function downloadAsImage() {
+            const card = document.getElementById('raffle-card');
+            showToast('Generando imagen del cartón...');
+            document.body.classList.add('capturing');
+
+            try {
+                await new Promise(r => setTimeout(r, 80));
+
+                const canvas = await html2canvas(card, {
+                    scale: 2,
+                    backgroundColor: '#ffffff',
+                    useCORS: true
+                });
+
+                const link = document.createElement('a');
+                const safeTitle = raffleState.title.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                link.download = `carton_${safeTitle || 'rifa'}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+                showToast('¡Imagen descargada! Lista para compartir');
+            } catch (err) {
+                console.error(err);
+                showToast('Error al generar la imagen', true);
+            } finally {
+                document.body.classList.remove('capturing');
+            }
+        }
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            const urlInput = document.getElementById('admin-sheets-url');
+            if (urlInput && sheetsWebAppUrl) {
+                urlInput.value = sheetsWebAppUrl;
+            }
+            renderGrid();
+            if (sheetsWebAppUrl) {
+                loadFromGoogleSheets(false);
+            }
+        });
+    </script>
+</body>
+</html>
